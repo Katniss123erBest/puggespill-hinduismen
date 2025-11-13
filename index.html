@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Puggespill: Hinduismen Snake</title>
+<style>
+  body {
+    background-color: #f2eecb;
+    font-family: 'Segoe UI', sans-serif;
+    text-align: center;
+  }
+  canvas {
+    background-color: #fff8dc;
+    display: block;
+    margin: 20px auto;
+    border: 3px solid #b8860b;
+  }
+  #questionBox {
+    background: #fff;
+    border: 2px solid #b8860b;
+    padding: 10px;
+    max-width: 500px;
+    margin: 10px auto;
+    display: none;
+  }
+  button {
+    background: #b8860b;
+    color: white;
+    padding: 8px 16px;
+    border: none;
+    margin: 5px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<h1>🐍 Puggespill: Hinduismen Snake 🕉️</h1>
+<p>Bruk piltastene for å styre. Når du treffer et symbol, får du et spørsmål om hinduismen!</p>
+<canvas id="game" width="400" height="400"></canvas>
+<div id="questionBox">
+  <p id="question"></p>
+  <input type="text" id="answer" placeholder="Skriv svaret her">
+  <button onclick="checkAnswer()">Svar</button>
+</div>
+<p id="score">Poeng: 0</p>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const box = 20;
+
+let snake;
+let direction;
+let score;
+let food;
+let currentQuestion = null;
+let game = null;
+let isPaused = false;
+
+const terms = {
+  "karma": "En lære i hinduismen som skiller mellom gode og dårlige handlinger.",
+  "dharma": "Henviser i hinduismen til moral eller plikt.",
+  "samsara": "Et evig kretsløp av fødsel, død og gjenfødsel.",
+  "atman": "Noe som bor i menneskets indre og ikke dør når mennesket dør.",
+  "brahman": "Verdenssjelen og guden bak alle guder.",
+  "trimurti": "En sammensetning av tre guder med ulike oppgaver i verdensforløpet.",
+  "avatar": "En kropp gudene bruker for å besøke menneskeheten.",
+  "puja": "Uttrykk for respekt og gjestfrihet, ofte med offergaver og ritualer.",
+  "guru": "En religiøs lærer med høy åndelig innsikt.",
+  "divali": "En lysfest som symboliserer lysets seier over mørket."
+};
+
+document.addEventListener("keydown", directionControl);
+
+function initGame() {
+  snake = [{x: 9 * box, y: 10 * box}];
+  direction = "RIGHT";
+  score = 0;
+  food = spawnFood();
+  document.getElementById("score").textContent = "Poeng: " + score;
+  if (game) clearInterval(game);
+  game = setInterval(draw, 120);
+}
+
+function directionControl(event) {
+  if (event.keyCode == 37 && direction != "RIGHT") direction = "LEFT";
+  else if (event.keyCode == 38 && direction != "DOWN") direction = "UP";
+  else if (event.keyCode == 39 && direction != "LEFT") direction = "RIGHT";
+  else if (event.keyCode == 40 && direction != "UP") direction = "DOWN";
+}
+
+function spawnFood() {
+  let newFood;
+  do {
+    newFood = {
+      x: Math.floor(Math.random() * 19 + 1) * box,
+      y: Math.floor(Math.random() * 19 + 1) * box
+    };
+  } while (snake.some(segment => segment.x === newFood.x && segment.y === newFood.y));
+  return newFood;
+}
+
+function draw() {
+  if (isPaused) return; // stopp bevegelse når spørsmål vises
+
+  ctx.fillStyle = "#fff8dc";
+  ctx.fillRect(0, 0, 400, 400);
+
+  for (let i = 0; i < snake.length; i++) {
+    ctx.fillStyle = i == 0 ? "#b8860b" : "#deb887";
+    ctx.fillRect(snake[i].x, snake[i].y, box, box);
+  }
+
+  ctx.fillStyle = "#ff4500";
+  ctx.fillRect(food.x, food.y, box, box);
+
+  let snakeX = snake[0].x;
+  let snakeY = snake[0].y;
+
+  if (direction == "LEFT") snakeX -= box;
+  if (direction == "UP") snakeY -= box;
+  if (direction == "RIGHT") snakeX += box;
+  if (direction == "DOWN") snakeY += box;
+
+  if (snakeX == food.x && snakeY == food.y) {
+    askQuestion();
+    food = spawnFood();
+  } else {
+    snake.pop();
+  }
+
+  let newHead = {x: snakeX, y: snakeY};
+
+  if (snakeX < 0 || snakeY < 0 || snakeX >= 400 || snakeY >= 400 || collision(newHead, snake)) {
+    clearInterval(game);
+    if (confirm("Spillet er over! Poeng: " + score + "\nVil du spille igjen?")) {
+      initGame();
+    }
+    return;
+  }
+
+  snake.unshift(newHead);
+  document.getElementById("score").textContent = "Poeng: " + score;
+}
+
+function collision(head, array) {
+  for (let i = 0; i < array.length; i++) {
+    if (head.x == array[i].x && head.y == array[i].y) return true;
+  }
+  return false;
+}
+
+function askQuestion() {
+  clearInterval(game);
+  isPaused = true;
+  const keys = Object.keys(terms);
+  const randomKey = keys[Math.floor(Math.random() * keys.length)];
+  currentQuestion = randomKey;
+  document.getElementById("question").textContent = "Hva betyr: " + randomKey + "?";
+  document.getElementById("questionBox").style.display = "block";
+}
+
+function checkAnswer() {
+  const userAns = document.getElementById("answer").value.toLowerCase().trim();
+  const correctDef = terms[currentQuestion].toLowerCase();
+  const keywords = correctDef.split(/[ ,.;]+/);
+
+  if (keywords.some(word => userAns.includes(word))) {
+    alert("Riktig! ✅");
+    score += 10;
+  } else {
+    alert("Feil! ❌ " + currentQuestion + ": " + terms[currentQuestion]);
+    score -= 5;
+  }
+
+  document.getElementById("questionBox").style.display = "none";
+  document.getElementById("answer").value = "";
+  isPaused = false;
+  game = setInterval(draw, 120);
+}
+
+initGame();
+</script>
+</body>
+</html>
